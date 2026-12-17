@@ -48,6 +48,9 @@ static int32_t hooked_set_buffers_geometry(
 }
 
 static bool install_render_scale_hook(uintptr_t load_base, int scale_percent) {
+    /* Update the setting even when the hook was installed by an earlier launch. */
+    __atomic_store_n(&g_render_scale_percent, scale_percent, __ATOMIC_RELAXED);
+
     long page_size_value = sysconf(_SC_PAGESIZE);
     if (page_size_value <= 0) return false;
 
@@ -76,7 +79,6 @@ static bool install_render_scale_hook(uintptr_t load_base, int scale_percent) {
 
     /* This GOT slot is inside the library's GNU RELRO region after relocation. */
     (void)mprotect((void *)page_address, page_size, PROT_READ);
-    __atomic_store_n(&g_render_scale_percent, scale_percent, __ATOMIC_RELAXED);
     return true;
 }
 
