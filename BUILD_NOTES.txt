@@ -1,0 +1,12 @@
+Project: NFS Most Wanted pre-launch graphics menu
+Base: NFS_Most_Wanted_v1.0.9.apk
+Package: com.nfsre.nfsmw
+ABI: arm64-v8a
+Quality setter: NgfxSetQuality(int), range 0..2
+FPS getter: _Z6FpsCapv()
+FPS cap data address: ELF VA 0x450cea4 (default 60)
+Default quality: 2
+Default FPS cap: 60
+
+Important: these offsets/symbols are specific to the supplied v1.0.9 native library and must be revalidated if the base APK changes.
+Build output: app/build/outputs/apk/debug/app-debug.apk
