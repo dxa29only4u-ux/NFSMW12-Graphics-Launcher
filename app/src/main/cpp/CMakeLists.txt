@@ -1,0 +1,6 @@
+cmake_minimum_required(VERSION 3.22.1)
+project(nfsmw_menu LANGUAGES C)
+add_library(nfsmw_menu SHARED native_settings.c)
+target_compile_features(nfsmw_menu PRIVATE c_std_11)
+target_compile_options(nfsmw_menu PRIVATE -Wall -Wextra -fvisibility=hidden)
+target_link_libraries(nfsmw_menu PRIVATE dl)
