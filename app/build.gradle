@@ -100,8 +100,8 @@ android {
         applicationId 'com.nfsre.nfsmw'
         minSdk 29
         targetSdk 35
-        versionCode 13
-        versionName '1.0.11-menu-dev'
+        versionCode 14
+        versionName '1.0.12-render-scale-dev'
         ndk { abiFilters 'arm64-v8a' }
         externalNativeBuild { cmake { cppFlags '-std=c++17' } }
     }

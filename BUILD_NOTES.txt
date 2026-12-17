@@ -2,11 +2,27 @@ Project: NFS Most Wanted pre-launch graphics menu
 Base: NFS_Most_Wanted_v1.0.9.apk
 Package: com.nfsre.nfsmw
 ABI: arm64-v8a
-Quality setter: NgfxSetQuality(int), range 0..2
-FPS getter: _Z6FpsCapv()
+Quality setter: NgfxSetQuality(int), RVA 0x4189524, range 0..2
+FPS getter: _Z6FpsCapv(), RVA 0x418cde0
 FPS cap data address: ELF VA 0x450cea4 (default 60)
+Render-scale hook: ANativeWindow_setBuffersGeometry GOT slot, ELF VA 0x4508708
+Render-scale values: 50, 60, 70, 75, 80, 90, 100 percent
 Default quality: 2
 Default FPS cap: 60
+Default render scale: 100 percent
 
-Important: these offsets/symbols are specific to the supplied v1.0.9 native library and must be revalidated if the base APK changes.
+Render-scale implementation notes:
+- The native library calls ANativeWindow_setBuffersGeometry from SetNativeWindow
+  and SetSwapBufferSize for its graphics buffer-size path (format argument 0).
+- The Vulkan swapchain path subsequently reads Android surface capabilities
+  and uses the reported current extent when creating the swapchain.
+- The menu hook scales only positive width/height values when format=0.
+  Format=1 CPU-drawn loading/message surfaces are left unchanged.
+- This changes the game's Vulkan surface/swapchain buffer extent, not the
+  Android display's physical resolution. The exact resulting behavior and
+  performance impact still require device testing.
+
+Important: all ELF addresses and call-path assumptions are specific to the
+supplied v1.0.9 ARM64 library (Build ID
+3c5c8fdcbf25f8380bd5c49f94bca409d6cc3aae). Revalidate if the base APK changes.
 Build output: app/build/outputs/apk/debug/app-debug.apk
