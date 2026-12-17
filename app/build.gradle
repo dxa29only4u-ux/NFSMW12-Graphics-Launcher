@@ -3,20 +3,66 @@ plugins {
 }
 
 def generatedNfsmw = layout.buildDirectory.dir('generated/nfsmw')
-def baseApk = file('base/NFS_Most_Wanted_v1.0.9.apk')
+def baseDir = file('base')
+def directBaseApk = file('base/NFS_Most_Wanted_v1.0.9.apk')
+def partZip1 = file('base/NFS_MW_v1.0.9_part01.zip')
+def partZip2 = file('base/NFS_MW_v1.0.9_part02.zip')
+def reconstructedApk = generatedNfsmw.get().file('NFS_Most_Wanted_v1.0.9.apk').asFile
+
+tasks.register('prepareNfsmwBase') {
+    inputs.files(directBaseApk, partZip1, partZip2)
+    outputs.file(reconstructedApk)
+    doLast {
+        reconstructedApk.parentFile.mkdirs()
+        if (directBaseApk.exists()) {
+            directBaseApk.withInputStream { input ->
+                reconstructedApk.withOutputStream { output -> output << input }
+            }
+        } else {
+            if (!partZip1.exists() || !partZip2.exists()) {
+                throw new GradleException("Base APK tidak ditemukan. Letakkan APK utuh di app/base atau kedua ZIP part01 dan part02 di app/base.")
+            }
+            reconstructedApk.withOutputStream { output ->
+                [partZip1, partZip2].each { archiveFile ->
+                    def zip = new java.util.zip.ZipFile(archiveFile)
+                    try {
+                        def payloads = zip.entries().findAll { entry ->
+                            !entry.directory && !entry.name.toLowerCase().endsWith('.txt') &&
+                            !entry.name.toLowerCase().endsWith('.md')
+                        }
+                        if (payloads.size() != 1) {
+                            throw new GradleException("ZIP ${archiveFile.name} harus berisi tepat satu file potongan; ditemukan ${payloads.size()}.")
+                        }
+                        zip.getInputStream(payloads[0]).withCloseable { input -> output << input }
+                    } finally {
+                        zip.close()
+                    }
+                }
+            }
+        }
+        if (reconstructedApk.length() < 30L * 1024L * 1024L) {
+            throw new GradleException("Hasil gabungan terlalu kecil (${reconstructedApk.length()} bytes); periksa ZIP part.")
+        }
+        def zipCheck = new java.util.zip.ZipFile(reconstructedApk)
+        try {
+            if (zipCheck.getEntry('AndroidManifest.xml') == null) {
+                throw new GradleException('Hasil gabungan bukan APK valid: AndroidManifest.xml tidak ditemukan.')
+            }
+        } finally { zipCheck.close() }
+    }
+}
 
 tasks.register('extractNfsmwPayload') {
-    inputs.file(baseApk)
+    dependsOn tasks.named('prepareNfsmwBase')
+    inputs.file(reconstructedApk)
     outputs.dir(generatedNfsmw)
     doLast {
-        if (!baseApk.exists()) throw new GradleException("Base APK tidak ditemukan: ${baseApk}")
         def outRoot = generatedNfsmw.get().asFile
-        project.delete(outRoot)
         def jniRoot = new File(outRoot, 'jniLibs/arm64-v8a')
         def assetsRoot = new File(outRoot, 'assets')
         jniRoot.mkdirs()
         assetsRoot.mkdirs()
-        def zip = new java.util.zip.ZipFile(baseApk)
+        def zip = new java.util.zip.ZipFile(reconstructedApk)
         try {
             def requiredLibs = [
                 'libnfsmw.so', 'libvulkan_freedreno.so', 'libhardware.so',
