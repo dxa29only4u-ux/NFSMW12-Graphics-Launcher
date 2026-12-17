@@ -1,0 +1,77 @@
+plugins {
+    id 'com.android.application'
+}
+
+def generatedNfsmw = layout.buildDirectory.dir('generated/nfsmw')
+def baseApk = file('base/NFS_Most_Wanted_v1.0.9.apk')
+
+tasks.register('extractNfsmwPayload') {
+    inputs.file(baseApk)
+    outputs.dir(generatedNfsmw)
+    doLast {
+        if (!baseApk.exists()) throw new GradleException("Base APK tidak ditemukan: ${baseApk}")
+        def outRoot = generatedNfsmw.get().asFile
+        project.delete(outRoot)
+        def jniRoot = new File(outRoot, 'jniLibs/arm64-v8a')
+        def assetsRoot = new File(outRoot, 'assets')
+        jniRoot.mkdirs()
+        assetsRoot.mkdirs()
+        def zip = new java.util.zip.ZipFile(baseApk)
+        try {
+            def requiredLibs = [
+                'libnfsmw.so', 'libvulkan_freedreno.so', 'libhardware.so',
+                'libdxvk_d3d11.so', 'libdxvk_dxgi.so', 'libdxvk2_d3d11.so', 'libdxvk2_dxgi.so'
+            ] as Set
+            def foundLibs = [] as Set
+            zip.entries().each { entry ->
+                if (entry.directory) return
+                if (entry.name.startsWith('lib/arm64-v8a/')) {
+                    def name = entry.name.substring('lib/arm64-v8a/'.length())
+                    def destination = new File(jniRoot, name)
+                    destination.parentFile.mkdirs()
+                    zip.getInputStream(entry).withCloseable { input ->
+                        destination.withOutputStream { output -> output << input }
+                    }
+                    foundLibs.add(name)
+                } else if (entry.name == 'assets/ngfx_pipelines.list') {
+                    def destination = new File(assetsRoot, 'ngfx_pipelines.list')
+                    zip.getInputStream(entry).withCloseable { input ->
+                        destination.withOutputStream { output -> output << input }
+                    }
+                }
+            }
+            def missing = requiredLibs - foundLibs
+            if (!missing.isEmpty()) throw new GradleException("Library base APK tidak lengkap: ${missing}")
+            if (!new File(assetsRoot, 'ngfx_pipelines.list').exists()) throw new GradleException('ngfx_pipelines.list tidak ditemukan')
+        } finally { zip.close() }
+    }
+}
+
+android {
+    namespace 'com.nfsre.nfsmw'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'com.nfsre.nfsmw'
+        minSdk 29
+        targetSdk 35
+        versionCode 13
+        versionName '1.0.11-menu-dev'
+        ndk { abiFilters 'arm64-v8a' }
+        externalNativeBuild { cmake { cppFlags '-std=c++17' } }
+    }
+    sourceSets {
+        main {
+            jniLibs.srcDir(generatedNfsmw.map { it.dir('jniLibs') })
+            assets.srcDir(generatedNfsmw.map { it.dir('assets') })
+        }
+    }
+    externalNativeBuild {
+        cmake { path file('src/main/cpp/CMakeLists.txt'); version '3.22.1' }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    packaging { jniLibs { useLegacyPackaging true } }
+}
+tasks.named('preBuild').configure { dependsOn tasks.named('extractNfsmwPayload') }
