@@ -21,7 +21,13 @@ public final class MainActivity extends Activity {
     private static final int[] QUALITY_VALUES = {0, 1, 2};
     private static final String[] FPS = {"30 FPS", "45 FPS", "60 FPS", "Unlimited"};
     private static final int[] FPS_VALUES = {30, 45, 60, 0};
-    private Spinner qualitySpinner, fpsSpinner;
+    private static final String[] PROFILES = {
+        "Custom", "Smooth 45 FPS", "Balanced 60 FPS", "Visual 60 FPS", "Battery Saver 30 FPS"
+    };
+    private static final int[] PROFILE_QUALITY = {2, 0, 1, 2, 0};
+    private static final int[] PROFILE_FPS = {60, 45, 60, 60, 30};
+    private Spinner qualitySpinner, fpsSpinner, profileSpinner;
+    private boolean updatingProfile;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -38,25 +44,48 @@ public final class MainActivity extends Activity {
         root.setOrientation(LinearLayout.VERTICAL);
         root.setPadding(dp(22),dp(30),dp(22),dp(26));
         scroll.addView(root);
-        TextView eyebrow=label("PRE-LAUNCH CONFIGURATION",11,cyan,true);
-        root.addView(eyebrow);
+        root.addView(label("PRE-LAUNCH CONFIGURATION",11,cyan,true));
         TextView title=label("NEED FOR SPEED",28,Color.WHITE,true);
         title.setTypeface(Typeface.create("sans-serif-condensed",Typeface.BOLD));
         root.addView(title);
         root.addView(label("MOST WANTED  ·  GRAPHICS MENU",13,0xff91a0b3,true));
-        TextView desc=label("Atur kualitas grafis dan batas FPS sebelum game dimulai.",14,0xff91a0b3,false);
+        TextView desc=label("Pilih profil cepat atau atur kualitas grafis dan batas FPS secara manual.",14,0xff91a0b3,false);
         LinearLayout.LayoutParams dp=lp(-1,-2); dp.topMargin=dp(18); dp.bottomMargin=dp(18); root.addView(desc,dp);
+
+        profileSpinner=setting(root,"QUICK PROFILE",PROFILES,panel,cyan);
         qualitySpinner=setting(root,"GRAPHICS QUALITY",QUALITY,panel,cyan);
         fpsSpinner=setting(root,"FRAME RATE LIMIT",FPS,panel,cyan);
+
         SharedPreferences p=getSharedPreferences(PREFS,MODE_PRIVATE);
-        qualitySpinner.setSelection(index(QUALITY_VALUES,p.getInt("quality",2)));
-        fpsSpinner.setSelection(index(FPS_VALUES,p.getInt("fps_cap",60)));
+        int savedQuality=p.getInt("quality",2), savedFps=p.getInt("fps_cap",60);
+        qualitySpinner.setSelection(index(QUALITY_VALUES,savedQuality));
+        fpsSpinner.setSelection(index(FPS_VALUES,savedFps));
+        profileSpinner.setSelection(findProfile(savedQuality,savedFps));
+        profileSpinner.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
+            @Override public void onNothingSelected(android.widget.AdapterView<?> parent) {}
+            @Override public void onItemSelected(android.widget.AdapterView<?> parent, android.view.View view, int position, long id) {
+                if (updatingProfile) return;
+                updatingProfile=true;
+                if (position>0) {
+                    qualitySpinner.setSelection(index(QUALITY_VALUES,PROFILE_QUALITY[position]));
+                    fpsSpinner.setSelection(index(FPS_VALUES,PROFILE_FPS[position]));
+                }
+                updatingProfile=false;
+            }
+        });
+
         Button play=button("APPLY  ·  START GAME",cyan,bg);
         LinearLayout.LayoutParams bp=lp(-1,dp(54)); bp.topMargin=dp(14); root.addView(play,bp);
         play.setOnClickListener(v->launchGame());
         Button reset=button("RESET DEFAULT",panel,Color.WHITE);
         LinearLayout.LayoutParams rp=lp(-1,dp(48)); rp.topMargin=dp(10); root.addView(reset,rp);
-        reset.setOnClickListener(v->{qualitySpinner.setSelection(2);fpsSpinner.setSelection(2);});
+        reset.setOnClickListener(v->{
+            updatingProfile=true;
+            profileSpinner.setSelection(0);
+            qualitySpinner.setSelection(2);
+            fpsSpinner.setSelection(2);
+            updatingProfile=false;
+        });
         TextView foot=label("BASE: NFS MOST WANTED v1.0.9  ·  ARM64",10,0xff91a0b3,true);
         foot.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams fp=lp(-1,-2); fp.topMargin=dp(22); root.addView(foot,fp);
@@ -80,6 +109,11 @@ public final class MainActivity extends Activity {
             .putInt("quality",QUALITY_VALUES[qualitySpinner.getSelectedItemPosition()])
             .putInt("fps_cap",FPS_VALUES[fpsSpinner.getSelectedItemPosition()]).apply();
         startActivity(new Intent(this,GameActivity.class));
+    }
+    private int findProfile(int quality,int fps) {
+        for(int i=1;i<PROFILES.length;i++)
+            if(PROFILE_QUALITY[i]==quality && PROFILE_FPS[i]==fps) return i;
+        return 0;
     }
     private TextView label(String t,int size,int color,boolean bold) {
         TextView v=new TextView(this);v.setText(t);v.setTextSize(size);v.setTextColor(color);
